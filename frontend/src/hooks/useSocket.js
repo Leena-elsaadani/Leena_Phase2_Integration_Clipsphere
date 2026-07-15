@@ -9,7 +9,7 @@ export const useSocket = (roomId, onMessage) => {
   useEffect(() => {
     if (!roomId || !user) return;
 
-    const wsUrl = `${import.meta.env.VITE_API_URL.replace('http', 'ws')}/ws?roomId=${roomId}&userId=${user.id}`;
+    const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws?roomId=${roomId}&userId=${user.id}`;
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 

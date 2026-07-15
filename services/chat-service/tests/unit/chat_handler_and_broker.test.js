@@ -1,6 +1,46 @@
+jest.mock("mongoose", () => {
+  const actual = jest.requireActual("mongoose");
+  const models = {};
+  const roomModel = {
+    findById: jest.fn(),
+    find: jest.fn(),
+    findByIdAndUpdate: jest.fn(),
+    create: jest.fn(),
+    deleteOne: jest.fn(),
+  };
+  const messageModel = {
+    create: jest.fn(),
+    findOne: jest.fn(),
+    find: jest.fn(),
+    deleteOne: jest.fn(),
+    deleteMany: jest.fn(),
+  };
+  models.ChatRoom = roomModel;
+  models.ChatMessage = messageModel;
+
+  return {
+    ...actual,
+    models,
+    model: jest.fn((name) => {
+      if (name === "ChatRoom") {
+        models.ChatRoom = roomModel;
+        return roomModel;
+      }
+      if (name === "ChatMessage") {
+        models.ChatMessage = messageModel;
+        return messageModel;
+      }
+      return {};
+    }),
+    Schema: actual.Schema,
+  };
+});
+
 const express = require("express");
 const request = require("supertest");
 const { registerChatHandlers } = require("../../internal/handlers/chat_handler");
+
+const mongoose = require("mongoose");
 
 describe("chat handler unit", () => {
   function makeApp(overrides = {}) {
@@ -59,6 +99,89 @@ describe("chat handler unit", () => {
     // No x-user-id header → 401 Unauthorized (security fix #20)
     const res = await request(app).post("/rooms/r1/leave").send({});
     expect(res.status).toBe(401);
+  });
+
+  test("delete room allows a member to remove the room", async () => {
+    const { app } = makeApp({
+      chatService: {
+        createRoom: jest.fn(),
+        joinRoom: jest.fn(),
+        leaveRoom: jest.fn(),
+        addMessage: jest.fn(),
+        getMessages: jest.fn(),
+        editMessage: jest.fn(),
+        deleteMessage: jest.fn(),
+        listRooms: jest.fn(),
+        deleteRoom: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    const res = await request(app).delete("/rooms/r1").set("x-user-id", "u1");
+    expect(res.status).toBe(204);
+  });
+});
+
+describe("repository deletion rules", () => {
+  test("deleteRoom allows a room member even when ownerId differs", async () => {
+    jest.resetModules();
+    const mongoose = require("mongoose");
+    const roomModel = {
+      findById: jest.fn(),
+      find: jest.fn(),
+      findByIdAndUpdate: jest.fn(),
+      create: jest.fn(),
+      deleteOne: jest.fn(),
+    };
+    const messageModel = {
+      create: jest.fn(),
+      findOne: jest.fn(),
+      find: jest.fn(),
+      deleteOne: jest.fn(),
+      deleteMany: jest.fn(),
+    };
+    mongoose.models.ChatRoom = roomModel;
+    mongoose.models.ChatMessage = messageModel;
+
+    const chatRepository = require("../../internal/repository/chat_repository");
+
+    roomModel.findById.mockResolvedValue({ _id: "room-1", ownerId: "someone-else", members: ["u1"] });
+    messageModel.deleteMany.mockResolvedValue({});
+    roomModel.deleteOne.mockResolvedValue({});
+
+    await expect(chatRepository.deleteRoom("room-1", "u1")).resolves.toBeUndefined();
+    expect(messageModel.deleteMany).toHaveBeenCalledWith({ roomId: "room-1" });
+    expect(roomModel.deleteOne).toHaveBeenCalledWith({ _id: "room-1" });
+  });
+
+  test("deleteRoom tolerates case and whitespace differences in owner identifiers", async () => {
+    jest.resetModules();
+    const mongoose = require("mongoose");
+    const roomModel = {
+      findById: jest.fn(),
+      find: jest.fn(),
+      findByIdAndUpdate: jest.fn(),
+      create: jest.fn(),
+      deleteOne: jest.fn(),
+    };
+    const messageModel = {
+      create: jest.fn(),
+      findOne: jest.fn(),
+      find: jest.fn(),
+      deleteOne: jest.fn(),
+      deleteMany: jest.fn(),
+    };
+    mongoose.models.ChatRoom = roomModel;
+    mongoose.models.ChatMessage = messageModel;
+
+    const chatRepository = require("../../internal/repository/chat_repository");
+
+    roomModel.findById.mockResolvedValue({ _id: "room-1", ownerId: "  User-123  ", members: [] });
+    messageModel.deleteMany.mockResolvedValue({});
+    roomModel.deleteOne.mockResolvedValue({});
+
+    await expect(chatRepository.deleteRoom("room-1", "user-123")).resolves.toBeUndefined();
+    expect(messageModel.deleteMany).toHaveBeenCalledWith({ roomId: "room-1" });
+    expect(roomModel.deleteOne).toHaveBeenCalledWith({ _id: "room-1" });
   });
 });
 

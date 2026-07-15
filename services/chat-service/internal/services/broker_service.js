@@ -123,7 +123,7 @@ async function publishMessageCreated(payload) {
       const ok = await publishEvent("message.created", payload);
       if (!ok) {
         metrics.rabbitmqPublishErrorsTotal.inc();
-        throw new Error("Publish failed");
+        return false;
       }
       return ok;
     } finally {

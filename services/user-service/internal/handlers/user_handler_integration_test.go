@@ -21,13 +21,15 @@ type fakeUserService struct {
 }
 
 func (f *fakeUserService) ListUsers(_, _, _ string) (map[string]any, error) { return f.listResult, nil }
-func (f *fakeUserService) GetByID(_ string) (any, error)                     { return f.getByIDResult, nil }
-func (f *fakeUserService) UpdateMe(_ string, _, _ *string) (map[string]any, error) {
+func (f *fakeUserService) GetProfile(_ string) (any, error)                 { return f.getByIDResult, nil }
+func (f *fakeUserService) UpdateProfile(_ string, _, _ *string) (map[string]any, error) {
 	return f.updateMeResult, nil
 }
-func (f *fakeUserService) UpdateRole(_, _ string) (map[string]any, error) { return f.updateRoleRes, nil }
-func (f *fakeUserService) DeleteByID(_ string) (int64, error)             { return f.deleteCount, nil }
-func (f *fakeUserService) Search(_ string) ([]map[string]any, error)      { return f.searchResult, nil }
+func (f *fakeUserService) UpdateRole(_, _ string) (map[string]any, error) {
+	return f.updateRoleRes, nil
+}
+func (f *fakeUserService) DeleteByID(_ string) (int64, error)        { return f.deleteCount, nil }
+func (f *fakeUserService) Search(_ string) ([]map[string]any, error) { return f.searchResult, nil }
 func (f *fakeUserService) SearchUsers(_ string, _ int, _ int) ([]map[string]any, int64, error) {
 	return f.searchResult, int64(len(f.searchResult)), nil
 }
@@ -44,9 +46,9 @@ func setupUserRouter(svc *fakeUserService) *gin.Engine {
 	r := gin.New()
 	h := NewUserHandler(svc)
 	users := r.Group("/users")
-	users.GET("/me", withJWT("user", "user-uuid-1"), h.GetMe)
+	users.GET("/me", withJWT("user", "user-uuid-1"), h.GetProfile)
 	users.GET("/:id", withJWT("user", "user-uuid-1"), h.GetByID)
-	users.PATCH("/me", withJWT("user", "user-uuid-1"), h.UpdateMe)
+	users.PATCH("/me", withJWT("user", "user-uuid-1"), h.UpdateProfile)
 	users.PATCH("/:id/role", withJWT("admin", "admin-uuid-1"), h.UpdateRole)
 	users.DELETE("/:id", withJWT("admin", "admin-uuid-1"), h.DeleteUser)
 	users.GET("", withJWT("admin", "admin-uuid-1"), h.ListUsers)

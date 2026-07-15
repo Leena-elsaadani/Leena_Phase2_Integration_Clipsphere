@@ -7,15 +7,15 @@ import (
 )
 
 type Config struct {
-	Port             string
-	FrontendURL      string
-	GoogleClientID   string
-	GoogleSecret     string
-	GoogleCallback   string
-	JWTPrivateKey    string
-	JWTPublicKey     string
-	RedisURL         string
-	PostgresURL      string
+	Port           string
+	FrontendURL    string
+	GoogleClientID string
+	GoogleSecret   string
+	GoogleCallback string
+	JWTPrivateKey  string
+	JWTPublicKey   string
+	RedisURL       string
+	PostgresURL    string
 }
 
 func Load() Config {
@@ -23,7 +23,7 @@ func Load() Config {
 
 	return Config{
 		Port:           getEnv("PORT", "3001"),
-		FrontendURL:    getEnv("FRONTEND_URL", "http://localhost:5178"),
+		FrontendURL:    getEnv("FRONTEND_URL", "http://localhost:5173"),
 		GoogleClientID: os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleSecret:   os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleCallback: os.Getenv("GOOGLE_CALLBACK_URL"),

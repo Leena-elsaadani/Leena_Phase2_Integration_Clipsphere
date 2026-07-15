@@ -119,6 +119,28 @@ async function listRooms() {
   return rows.map(toRoomDto);
 }
 
+function normalizeUserId(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase();
+}
+
+async function deleteRoom(roomId, userId) {
+  const room = await Room.findById(roomId);
+  if (!room) throw new Error("Room not found");
+
+  const normalizedUserId = normalizeUserId(userId);
+  const isOwner = room.ownerId != null && normalizeUserId(room.ownerId) === normalizedUserId;
+  const isMember = Array.isArray(room.members) && room.members.some((member) => normalizeUserId(member) === normalizedUserId);
+
+  if (!isOwner && !isMember) throw new Error("Forbidden");
+
+  await Message.deleteMany({ roomId });
+  await Room.deleteOne({ _id: roomId });
+  socketsByRoom.delete(String(roomId));
+  activeMembers.delete(String(roomId));
+}
+
 function toRoomDto(room) {
   return {
     id: String(room._id),
@@ -151,4 +173,5 @@ module.exports = {
   editMessage,
   deleteMessage,
   listRooms,
+  deleteRoom,
 };

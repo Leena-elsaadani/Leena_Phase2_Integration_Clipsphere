@@ -105,6 +105,19 @@ function registerChatHandlers(app, deps) {
     }
   });
 
+  app.delete("/rooms/:roomId", async (req, res) => {
+    try {
+      const userId = req.headers['x-user-id'];
+      if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+      await chatService.deleteRoom(req.params.roomId, userId);
+      return res.status(204).send();
+    } catch (err) {
+      if (err.message === "Forbidden") return res.status(403).json({ error: "Forbidden" });
+      return res.status(404).json({ error: err.message });
+    }
+  });
+
   app.get("/rooms", async (_req, res) => {
     return res.status(200).json({ rooms: await chatService.listRooms() });
   });

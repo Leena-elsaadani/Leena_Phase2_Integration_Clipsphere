@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './useAuth.jsx';
 
 export const useSocket = (roomId, onMessage) => {
   const { user } = useAuth();
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef(null);
+  const onMessageRef = useRef(onMessage);
+
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
 
   useEffect(() => {
     if (!roomId || !user) return;
 
-    const wsUrl = `${import.meta.env.VITE_API_URL.replace('http', 'ws')}/ws?roomId=${roomId}&userId=${user.id}`;
+    const userId = user.id || user.sub || user.userId || user.user_id || 'anonymous';
+    const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws?roomId=${roomId}&userId=${encodeURIComponent(userId)}`;
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
@@ -28,7 +34,7 @@ export const useSocket = (roomId, onMessage) => {
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
-        onMessage(message);
+        onMessageRef.current(message);
       } catch (error) {
         console.error('Failed to parse WebSocket message:', error);
       }
@@ -37,7 +43,7 @@ export const useSocket = (roomId, onMessage) => {
     return () => {
       ws.close();
     };
-  }, [roomId, user, onMessage]);
+  }, [roomId, user]);
 
   return { isConnected };
 };

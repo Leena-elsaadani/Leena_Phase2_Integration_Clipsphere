@@ -1,14 +1,21 @@
 const MessageInput = ({ value, onChange, onSend }) => {
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      onSend();
+    }
+  };
+
   return (
-    <div>
-      <input
+    <div className="message-input-container">
+      <textarea
+        className="message-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Type a message..."
-        style={{ width: '80%' }}
-        onKeyPress={(e) => e.key === 'Enter' && onSend()}
+        onKeyPress={handleKeyPress}
+        placeholder="Type a message... (Shift+Enter for new line)"
       />
-      <button onClick={onSend}>Send</button>
+      <button className="message-send-btn" onClick={onSend}>Send</button>
     </div>
   );
 };

@@ -8,6 +8,21 @@ export const useMessages = (roomId) => {
   const [cursor, setCursor] = useState(null);
   const [hasMore, setHasMore] = useState(true);
 
+  const getMessageId = useCallback((message) => message?.id || message?._id || message?.messageId || null, []);
+
+  const upsertMessage = useCallback((incoming) => {
+    const incomingId = getMessageId(incoming);
+    if (!incomingId) return;
+
+    setMessages(prev => {
+      const existingIndex = prev.findIndex(message => getMessageId(message) === incomingId);
+      if (existingIndex >= 0) {
+        return prev.map((message, index) => index === existingIndex ? { ...message, ...incoming, id: incomingId } : message);
+      }
+      return [...prev, { ...incoming, id: incomingId }];
+    });
+  }, [getMessageId]);
+
   const fetchMessages = useCallback(async (reset = false) => {
     if (!roomId || (!reset && !hasMore)) return;
 
@@ -19,7 +34,20 @@ export const useMessages = (roomId) => {
       const newMessages = response.data.messages || [];
       const nextCursor = response.data.nextCursor;
 
-      setMessages(prev => reset ? newMessages : [...newMessages, ...prev]);
+      setMessages(prev => {
+        const normalizedMessages = (reset ? newMessages : [...newMessages, ...prev]).map(message => ({ ...message, id: getMessageId(message) || message.id }));
+        const uniqueMessages = [];
+        const seenIds = new Set();
+
+        normalizedMessages.forEach(message => {
+          const id = getMessageId(message);
+          if (!id || seenIds.has(id)) return;
+          seenIds.add(id);
+          uniqueMessages.push(message);
+        });
+
+        return uniqueMessages;
+      });
       setCursor(nextCursor);
       setHasMore(!!nextCursor);
       setError(null);
@@ -28,12 +56,16 @@ export const useMessages = (roomId) => {
     } finally {
       setLoading(false);
     }
-  }, [roomId, cursor, hasMore]);
+  }, [roomId, cursor, hasMore, getMessageId]);
 
   const addMessage = async (content) => {
     try {
-      const response = await apiClient.post(`/rooms/${roomId}/messages`, { content });
-      setMessages(prev => [response.data, ...prev]);
+      const response = await apiClient.post(`/rooms/${roomId}/messages`, { content }, {
+        headers: {
+          'x-user-id': window.__AUTH_USER_ID__ || ''
+        }
+      });
+      upsertMessage(response.data);
     } catch (err) {
       throw err;
     }
@@ -41,8 +73,12 @@ export const useMessages = (roomId) => {
 
   const editMessage = async (messageId, content) => {
     try {
-      const response = await apiClient.put(`/rooms/${roomId}/messages/${messageId}`, { content });
-      setMessages(prev => prev.map(msg => msg.id === messageId ? response.data : msg));
+      const response = await apiClient.put(`/rooms/${roomId}/messages/${messageId}`, { content }, {
+        headers: {
+          'x-user-id': window.__AUTH_USER_ID__ || ''
+        }
+      });
+      upsertMessage({ ...response.data, id: messageId });
     } catch (err) {
       throw err;
     }
@@ -50,7 +86,11 @@ export const useMessages = (roomId) => {
 
   const deleteMessage = async (messageId) => {
     try {
-      await apiClient.delete(`/rooms/${roomId}/messages/${messageId}`);
+      await apiClient.delete(`/rooms/${roomId}/messages/${messageId}`, {
+        headers: {
+          'x-user-id': window.__AUTH_USER_ID__ || ''
+        }
+      });
       setMessages(prev => prev.filter(msg => msg.id !== messageId));
     } catch (err) {
       throw err;

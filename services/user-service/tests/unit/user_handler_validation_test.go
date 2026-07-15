@@ -18,12 +18,12 @@ type userContractMock struct {
 func (m *userContractMock) ListUsers(q, pageRaw, limitRaw string) (map[string]any, error) {
 	return map[string]any{}, nil
 }
-func (m *userContractMock) GetByID(id string) (any, error)                         { return nil, nil }
-func (m *userContractMock) UpdateMe(id string, name, avatar *string) (map[string]any, error) {
+func (m *userContractMock) GetProfile(id string) (any, error) { return nil, nil }
+func (m *userContractMock) UpdateProfile(id string, name, avatar *string) (map[string]any, error) {
 	return map[string]any{"id": id}, nil
 }
 func (m *userContractMock) UpdateRole(id, role string) (map[string]any, error) { return nil, nil }
-func (m *userContractMock) DeleteByID(id string) (int64, error)                 { return 0, nil }
+func (m *userContractMock) DeleteByID(id string) (int64, error)                { return 0, nil }
 func (m *userContractMock) Search(q string) ([]map[string]any, error) {
 	m.searchQ = q
 	return []map[string]any{}, nil
@@ -40,7 +40,7 @@ func TestUpdateMeRequiresAtLeastOneField(t *testing.T) {
 	r := gin.New()
 	r.PATCH("/users/me", func(c *gin.Context) {
 		c.Set("user", map[string]any{"sub": "u-1"})
-		h.UpdateMe(c)
+		h.UpdateProfile(c)
 	})
 
 	req := httptest.NewRequest(http.MethodPatch, "/users/me", bytes.NewBufferString(`{}`))
